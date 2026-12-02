@@ -4,6 +4,7 @@ using Autodesk.Revit.UI.Selection;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection.Metadata;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -21,29 +22,21 @@ namespace ClassLibrary1
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
         {
 
-            UIDocument uiDoc = commandData.Application.ActiveUIDocument;
-            ICollection<ElementId> selectedIds = uiDoc.Selection.GetElementIds();
-            TaskDialog.Show("Revit", "So luong doi tuong duoc chon: " + selectedIds.Count.ToString());
-            ICollection<ElementId> selectedWallIds = new List<ElementId>();
-            foreach (ElementId id in selectedIds)
+            UIDocument uidoc = commandData.Application.ActiveUIDocument;
+            Document doc = uidoc.Document;
+            FilteredElementCollector collector = new FilteredElementCollector(doc);
+            ElementCategoryFilter filter = new ElementCategoryFilter(BuiltInCategory.OST_StructuralColumns);
+            IList<Element> columnList = collector.WherePasses(filter).WhereElementIsNotElementType().ToElements();
+            StringBuilder output = new StringBuilder("Tất cả các Structural Column trong BIM model :\r\n");
+            foreach (Element elem in columnList)
             {
-                Element elements1 = uiDoc.Document.GetElement(id);
-                if (elements1 is Wall)
-                {
-                    selectedWallIds.Add(id);
-
-                }
+                FamilyInstance familyInstance = elem as FamilyInstance;
+                FamilySymbol familySymbol = familyInstance.Symbol;
+                Family family = familySymbol.Family;
+                string elemName = "Category:" + elem.Category.Name + ", Family:" + family.Name + ", Name: " + elem.Name + "\r\n";
+                output.Append(elemName);
             }
-            uiDoc.Selection.SetElementIds(selectedWallIds);
-            if (0 != selectedWallIds.Count)
-            {
-                TaskDialog.Show("Revit", "So luong doi tuong Wall duoc chon: " + selectedWallIds.Count.ToString());
-            }
-            else
-            {
-                TaskDialog.Show("Revit", "Khong co doi tuong Wall nao duoc chon");
-            }
-
+            MessageBox.Show(output.ToString());
             return Result.Succeeded;
         }
     }
