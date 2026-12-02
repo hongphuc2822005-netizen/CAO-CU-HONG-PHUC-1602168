@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
+using Autodesk.Revit.UI.Selection;
 
 
 namespace ClassLibrary1
@@ -19,17 +20,8 @@ namespace ClassLibrary1
         {
 
             UIDocument uiDoc = commandData.Application.ActiveUIDocument;
-            ICollection<ElementId> selectedIds = uiDoc.Selection.GetElementIds();
-
-
-            int totalCount = selectedIds.Count;
-            MessageBox.Show("BAN DA CHON " + totalCount.ToString() + " elements");
-            string IdList = "danh sach id cua doi tuong:/n";
-            foreach (ElementId id in selectedIds)
-            {
-                IdList += id.ToString() + "/n";
-            }
-            MessageBox.Show(IdList);
+            IList<Reference> referencecCollection = uiDoc.Selection.PickObjects(ObjectType.Edge);
+            MessageBox.Show("You have selected total " + referencecCollection.Count.ToString() + " edges.");
 
             return Result.Succeeded;
         }
