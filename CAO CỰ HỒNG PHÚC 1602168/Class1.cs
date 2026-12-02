@@ -1,6 +1,5 @@
 ﻿using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
-using Autodesk.Revit.UI.Selection;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,7 +8,6 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml.Linq;
-using TaskDialog = Autodesk.Revit.UI.TaskDialog;
 
 
 namespace ClassLibrary1
@@ -22,21 +20,20 @@ namespace ClassLibrary1
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
         {
 
-            UIDocument uidoc = commandData.Application.ActiveUIDocument;
-            Document doc = uidoc.Document;
+            Document doc = commandData.Application.ActiveUIDocument.Document;
             FilteredElementCollector collector = new FilteredElementCollector(doc);
-            ElementCategoryFilter filter = new ElementCategoryFilter(BuiltInCategory.OST_StructuralColumns);
-            IList<Element> columnList = collector.WherePasses(filter).WhereElementIsNotElementType().ToElements();
-            StringBuilder output = new StringBuilder("Tất cả các Structural Column trong BIM model :\r\n");
-            foreach (Element elem in columnList)
+
+            ElementCategoryFilter filter = new ElementCategoryFilter(BuiltInCategory.OST_Materials);
+            IList<Element> matList = collector.WhereElementIsNotElementType().WherePasses(filter).ToElements();
+
+            StringBuilder result = new StringBuilder();
+            foreach (Element ele in matList)
             {
-                FamilyInstance familyInstance = elem as FamilyInstance;
-                FamilySymbol familySymbol = familyInstance.Symbol;
-                Family family = familySymbol.Family;
-                string elemName = "Category:" + elem.Category.Name + ", Family:" + family.Name + ", Name: " + elem.Name + "\r\n";
-                output.Append(elemName);
+                result.AppendLine(ele.Category.Name + "\t" + ele.Name + "\t" + ele.Id);
+
             }
-            MessageBox.Show(output.ToString());
+            MessageBox.Show("Tat ca cac materials trong project la:\n" + result.ToString());
+
             return Result.Succeeded;
         }
     }
