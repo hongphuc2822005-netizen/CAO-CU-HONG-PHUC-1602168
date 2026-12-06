@@ -1,5 +1,6 @@
 ﻿using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
+using Autodesk.Revit.UI.Selection;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,33 +9,70 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml.Linq;
+using static System.Collections.Specialized.BitVector32;
+using TaskDialog = Autodesk.Revit.UI.TaskDialog;
 
-
-namespace ClassLibrary1
-
-
+namespace TestRevit2
 {
     [Autodesk.Revit.Attributes.Transaction(Autodesk.Revit.Attributes.TransactionMode.Manual)]
     public class Class1 : IExternalCommand
     {
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
         {
+            UIDocument uidoc = commandData.Application.ActiveUIDocument;
+            Document doc = uidoc.Document;
+            Selection selElement = uidoc.Selection; //Cần chọn đối tượng trước
 
-            Document doc = commandData.Application.ActiveUIDocument.Document;
-            FilteredElementCollector collector = new FilteredElementCollector(doc);
+            StringBuilder strTemp = new StringBuilder();
 
-            ElementCategoryFilter filter = new ElementCategoryFilter(BuiltInCategory.OST_Materials);
-            IList<Element> matList = collector.WhereElementIsNotElementType().WherePasses(filter).ToElements();
-
-            StringBuilder result = new StringBuilder();
-            foreach (Element ele in matList)
+            foreach (ElementId eleId in selElement.GetElementIds())
             {
-                result.AppendLine(ele.Category.Name + "\t" + ele.Name + "\t" + ele.Id);
+                Element elem = doc.GetElement(eleId);
 
+                strTemp.AppendLine("Đây là đối tượng " + elem.Category.Name);
+
+                if (elem.Category.Name == "Walls" ||
+                    elem.Category.Name == "Structural Columns" ||
+                    elem.Category.Name == "Structural Framing" ||
+                    elem.Category.Name == "Doors" ||
+                    elem.Category.Name == "Windows")
+                {
+                    strTemp.AppendLine(getCoordinateString(elem));
+                }
             }
-            MessageBox.Show("Tat ca cac materials trong project la:\n" + result.ToString());
+
+            MessageBox.Show(strTemp.ToString());
 
             return Result.Succeeded;
         }
+        private string getCoordinateString(Element elem)
+        {
+            string position = "default";
+
+            LocationPoint locationPoint = elem.Location as LocationPoint;
+
+            if (locationPoint != null)
+            {
+                XYZ point = locationPoint.Point as XYZ;
+                position = "Point" + point.ToString();
+            }
+
+            LocationCurve locationCurve = elem.Location as LocationCurve;
+
+            if (locationCurve != null)
+            {
+                Line locationLine = locationCurve.Curve as Line;
+
+                XYZ startPoint = locationLine.GetEndPoint(0);
+                XYZ endPoint = locationLine.GetEndPoint(1);
+
+                position = "Start Point:" + startPoint.ToString()
+                    + "\nEnd Point" + endPoint.ToString();
+            }
+
+            return position;
+        }
+
+
     }
 }
