@@ -7,9 +7,9 @@ using System.Linq;
 using System.Reflection.Metadata;
 using System.Text;
 using System.Threading.Tasks;
+using System.Transactions;
 using System.Windows.Forms;
 using System.Xml.Linq;
-using static System.Collections.Specialized.BitVector32;
 using TaskDialog = Autodesk.Revit.UI.TaskDialog;
 
 namespace TestRevit2
@@ -21,56 +21,45 @@ namespace TestRevit2
         {
             UIDocument uidoc = commandData.Application.ActiveUIDocument;
             Document doc = uidoc.Document;
-            Selection selElement = uidoc.Selection; //Cần chọn đối tượng trước
+            Transaction tx = new Transaction(doc);
+            tx.Start("Create Sloped Slab");
 
-            StringBuilder strTemp = new StringBuilder();
+            XYZ point1 = uidoc.Selection.PickPoint();
+            XYZ point2 = uidoc.Selection.PickPoint();
+            XYZ point3 = uidoc.Selection.PickPoint();
+            XYZ point4 = uidoc.Selection.PickPoint();
 
-            foreach (ElementId eleId in selElement.GetElementIds())
-            {
-                Element elem = doc.GetElement(eleId);
+            Line line1 = Line.CreateBound(point1, point2);
+            Line line2 = Line.CreateBound(point2, point3);
+            Line line3 = Line.CreateBound(point3, point4);
+            Line line4 = Line.CreateBound(point4, point1);
 
-                strTemp.AppendLine("Đây là đối tượng " + elem.Category.Name);
-
-                if (elem.Category.Name == "Walls" ||
-                    elem.Category.Name == "Structural Columns" ||
-                    elem.Category.Name == "Structural Framing" ||
-                    elem.Category.Name == "Doors" ||
-                    elem.Category.Name == "Windows")
-                {
-                    strTemp.AppendLine(getCoordinateString(elem));
-                }
-            }
-
-            MessageBox.Show(strTemp.ToString());
-
+            CurveLoop curveArray = new CurveLoop();
+            curveArray.Append(line1);
+            curveArray.Append(line2);
+            curveArray.Append(line3);
+            curveArray.Append(line4);
+            List<CurveLoop> profiles = new List<CurveLoop>
+                                    {
+                                        curveArray
+                                    };
+            Level level = new FilteredElementCollector(doc).OfClass(typeof(Level)).Where<Element>(e => e.Name.Equals("Level 3")).FirstOrDefault<Element>() as Level;
+            //Floor floor = doc.Create.NewSlab(curveArray, level, curveArray.get_Item(1) as Line, 0, true);
+            FloorType floorType = new FilteredElementCollector(doc)
+                                .OfClass(typeof(FloorType))
+                                .Cast<FloorType>()
+                                .FirstOrDefault(e => !e.IsFoundationSlab);
+            Floor floor = Floor.Create(
+                        doc,
+                        profiles,
+                        floorType.Id,
+                        level.Id,
+                        true,
+                        line2,
+                        0.0
+                    );
+            tx.Commit();
             return Result.Succeeded;
-        }
-        private string getCoordinateString(Element elem)
-        {
-            string position = "default";
-
-            LocationPoint locationPoint = elem.Location as LocationPoint;
-
-            if (locationPoint != null)
-            {
-                XYZ point = locationPoint.Point as XYZ;
-                position = "Point" + point.ToString();
-            }
-
-            LocationCurve locationCurve = elem.Location as LocationCurve;
-
-            if (locationCurve != null)
-            {
-                Line locationLine = locationCurve.Curve as Line;
-
-                XYZ startPoint = locationLine.GetEndPoint(0);
-                XYZ endPoint = locationLine.GetEndPoint(1);
-
-                position = "Start Point:" + startPoint.ToString()
-                    + "\nEnd Point" + endPoint.ToString();
-            }
-
-            return position;
         }
 
 
